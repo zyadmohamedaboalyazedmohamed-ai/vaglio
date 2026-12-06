@@ -1,0 +1,14 @@
+# your candidates' CVs and profiles stay on your PC — never commit them
+data/
+*.db
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
