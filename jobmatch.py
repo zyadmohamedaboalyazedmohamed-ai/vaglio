@@ -22,7 +22,7 @@ from pydantic import BaseModel
 from agent import (
     DEGREES, SKILL_SYNONYMS, YEARS_RE, Criterion, _skill_spellings, check, clean_text, experience_years, plan,
 )
-from core import WORKERS, _chat, _dedupe, _term_regex, normalize, public
+from core import WORKERS, _chat, workers, _dedupe, _term_regex, normalize, public
 from facets import (
     CONTRACT_LABEL, CONTRACTS, EDU_LABEL, EDU_PATTERNS, EDU_RANK, KNOWN_CITY_CS_RE, canon_city, effective, passes,
 )
@@ -357,7 +357,7 @@ def match(cands: list[dict], reqs: list[dict], filters: Optional[dict], use_ai: 
     yield {"type": "plan", "requirements": reqs, "total": len(pool), "filtered_out": len(cands) - len(pool)}
     if not reqs or not pool:
         return
-    with ThreadPoolExecutor(max_workers=max(1, WORKERS)) as ex:
+    with ThreadPoolExecutor(max_workers=workers()) as ex:
         futs = [ex.submit(evaluate, c, reqs, use_ai) for c in pool]
         for fu in as_completed(futs):
             yield fu.result()

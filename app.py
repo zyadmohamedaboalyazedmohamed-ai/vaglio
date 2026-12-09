@@ -24,7 +24,8 @@ from pydantic import BaseModel
 
 import agent as screening
 import jobmatch
-from core import SUPPORTED_EXT, CVAgent, ollama_status, public
+import providers
+from core import SUPPORTED_EXT, CVAgent, model_status, public
 from facets import facet_options, passes
 
 app = FastAPI(title="Vaglio")
@@ -72,7 +73,7 @@ class AskBody(BaseModel):
 @app.get("/api/status")
 def status():
     return {
-        **ollama_status(),
+        **model_status(),
         "parser": agent.parser.backend,
         "candidates": len(agent.store.all()),
         "supported": sorted(SUPPORTED_EXT),
@@ -150,6 +151,24 @@ def plan(q: str):
     """Debug helper: see how a question is split into criteria."""
     from dataclasses import asdict
     return [asdict(c) for c in screening.plan(q)]
+
+
+@app.get("/api/settings")
+def get_settings():
+    return providers.public_view()
+
+
+@app.put("/api/settings")
+def put_settings(body: dict):
+    try:
+        return providers.save(body)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/settings/test")
+def test_settings():
+    return providers.test_connection()
 
 
 @app.get("/api/facets")

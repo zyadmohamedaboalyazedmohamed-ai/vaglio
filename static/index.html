@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vaglio · Private CV screening</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><circle cx='14' cy='14' r='6' fill='none' stroke='white' stroke-width='3'/><path d='M19 19l6 6' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn only-mobile" id="poolToggle" aria-label="Show candidates">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="brand">
+      <span class="logo"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l5 5"/></svg></span>
+      <div>
+        <strong>Vaglio</strong>
+        <small>Private CV screening · Italiano + English</small>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="status" id="status" type="button" title="AI settings"><i></i><span>Connecting…</span></button>
+      <button class="icon-btn" id="settingsBtn" type="button" aria-label="AI settings" title="AI settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+      </button>
+      <a class="btn ghost hide-sm" href="/api/export.csv" id="exportAll">
+        <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>Export pool
+      </a>
+    </div>
+  </header>
+
+  <div class="cloud-notice" id="cloudNotice" role="status" hidden>
+    ☁️ <span>Cloud AI is on: the CVs you check are sent to <b>…</b>. Switch back to "On this computer" in the AI settings to keep them private.</span>
+  </div>
+  <div class="beta" id="beta" role="note">
+    <span><b>Beta</b> · Vaglio helps you read CVs faster — it never decides. A person makes every hiring decision,
+      and candidates should be told when AI is used. New here? Upload the files in the <code>sample-cvs</code> folder.</span>
+    <button class="icon-btn sm" id="betaClose" aria-label="Hide this notice">×</button>
+  </div>
+
+  <div class="layout">
+    <!-- ============ Candidate pool ============ -->
+    <aside class="pool" id="pool">
+      <div class="pool-head">
+        <h2>Candidates <span class="count" id="poolCount">0</span></h2>
+        <button class="icon-btn only-mobile" id="poolClose" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" multiple accept=".pdf,.jpg,.jpeg,.png,.docx,.txt,.md" hidden />
+        <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        <span><b>Drop CVs here</b> or click to browse</span>
+        <small>PDF, JPG, PNG, DOCX · processed locally</small>
+      </label>
+
+      <div class="queue" id="queue" hidden></div>
+
+      <div class="pool-filter">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
+        <input id="poolFilter" type="search" placeholder="Filter by name, skill, language…" />
+      </div>
+
+      <ul class="cand-list" id="candList"></ul>
+      <div class="empty small" id="poolEmpty">
+        <p>No CVs yet. Upload a few to start screening.</p>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+
+    <!-- ============ Main ============ -->
+    <main class="main">
+      <nav class="tabs" role="tablist">
+        <button role="tab" class="tab active" data-tab="search" aria-selected="true">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>Find candidates
+        </button>
+        <button role="tab" class="tab" data-tab="job" aria-selected="false">
+          <svg viewBox="0 0 24 24"><path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/></svg>Match a job
+        </button>
+        <button role="tab" class="tab" data-tab="ask" aria-selected="false">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>Ask about the pool
+        </button>
+      </nav>
+
+      <!-- Filters (shared by search, job matching and the candidate list) -->
+      <div class="filterbar">
+        <button class="btn ghost sm" id="filtersToggle" aria-expanded="false" aria-controls="filtersPanel">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg>Filters
+          <span class="count" id="filterCount" hidden>0</span>
+        </button>
+        <div class="active-filters" id="activeFilters"></div>
+        <span class="filter-note" id="filterNote"></span>
+      </div>
+      <div class="filters-panel" id="filtersPanel" hidden>
+        <div class="fgroup">
+          <h5>📍 City</h5>
+          <div class="chips" id="fCities"></div>
+          <form class="inline-add" id="fCityAdd" autocomplete="off">
+            <input id="fCityInput" type="text" placeholder="Add a city (e.g. Udine, Milano)…" />
+            <button class="btn ghost sm" type="submit">Add</button>
+          </form>
+        </div>
+        <div class="fgroup">
+          <h5>🎓 Minimum education</h5>
+          <select id="fEdu" class="select"></select>
+        </div>
+        <div class="fgroup wide">
+          <h5>📝 Contract the candidate wants</h5>
+          <div class="chips" id="fContracts"></div>
+        </div>
+        <div class="fgroup wide foot">
+          <label class="toggle"><input type="checkbox" id="fUnknown" checked />
+            <span>Also show candidates whose CV doesn't say (city, degree or contract unknown)</span></label>
+          <button class="btn ghost sm" id="fClear" type="button">Clear filters</button>
+        </div>
+      </div>
+
+      <!-- Search -->
+      <section class="panel" id="tab-search">
+        <form class="search-card" id="searchForm" autocomplete="off">
+          <div class="search-row">
+            <input id="query" type="text" dir="auto"
+                   placeholder="e.g. Who knows Python and speaks Arabic, with 3+ years experience?" />
+            <button class="btn primary" type="submit" id="searchBtn">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
+              <span>Search</span>
+            </button>
+          </div>
+          <div class="search-opts">
+            <div class="segmented" role="radiogroup" aria-label="Search mode">
+              <button type="button" class="seg active" data-mode="smart" title="Also asks the AI when the exact words are not in the CV">Smart</button>
+              <button type="button" class="seg" data-mode="fast" title="Only exact words from the CV, no AI">Instant</button>
+            </div>
+            <div class="chips" id="chips">
+              <button type="button" class="chip">Speaks English</button>
+              <button type="button" class="chip">Python and Arabic</button>
+              <button type="button" class="chip">SEO or Google Analytics</button>
+              <button type="button" class="chip">3+ years experience</button>
+              <button type="button" class="chip">Bachelor's degree in computer science</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="results-bar" id="resultsBar" hidden>
+          <div class="summary" id="summary"></div>
+          <div class="results-actions">
+            <label class="toggle"><input type="checkbox" id="showNo" /> <span>Show non-matches</span></label>
+            <button class="btn ghost sm" id="exportResults">
+              <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>CSV
+            </button>
+          </div>
+        </div>
+        <div class="progress" id="progress" hidden><div class="bar" id="progressBar"></div></div>
+
+        <div class="results" id="results"></div>
+
+        <div class="empty" id="searchEmpty">
+          <div class="empty-art">
+            <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l5 5"/></svg>
+          </div>
+          <h3>Ask for skills, languages, experience or degrees</h3>
+          <p>Your question is split into separate requirements. Every candidate is checked against each one
+            and sorted into <b>matches everything</b>, <b>matches some</b> or <b>no match</b>, with the line from the CV as proof.</p>
+        </div>
+      </section>
+
+      <!-- Match a job -->
+      <section class="panel" id="tab-job" hidden>
+        <div class="search-card job-card">
+          <label class="job-label" for="jobText">Describe the perfect candidate, or paste the job description</label>
+          <textarea id="jobText" dir="auto" rows="7" placeholder="e.g. Sviluppatore backend a Udine. Laurea in informatica, almeno 3 anni di esperienza, Python e SQL, inglese fluente. Docker è gradito. Tempo pieno, indeterminato."></textarea>
+          <div class="job-actions">
+            <button class="btn primary" id="analyzeBtn" type="button">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Read requirements</span></button>
+            <span class="hint">Italian or English. You can edit the requirements before matching.</span>
+          </div>
+        </div>
+
+        <div class="req-card" id="reqCard" hidden>
+          <div class="req-head">
+            <h3>Requirements</h3>
+            <span class="hint" id="reqHint"></span>
+          </div>
+          <ul class="req-list" id="reqList"></ul>
+          <form class="inline-add" id="reqAdd" autocomplete="off">
+            <input id="reqInput" type="text" dir="auto" placeholder="Add a requirement, e.g. “Excel”, “inglese”, “2+ years in sales”" />
+            <button class="btn ghost sm" type="submit">Add</button>
+          </form>
+          <div class="suggest" id="suggestBox" hidden></div>
+          <div class="job-actions">
+            <button class="btn primary" id="matchBtn" type="button">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg><span>Find the best candidates</span></button>
+            <span class="hint" id="matchHint"></span>
+          </div>
+        </div>
+
+        <div class="results-bar" id="jobBar" hidden>
+          <div class="summary" id="jobSummary"></div>
+          <div class="results-actions">
+            <label class="toggle"><input type="checkbox" id="showWeak" /> <span>Show weak matches</span></label>
+            <button class="btn ghost sm" id="exportJob" type="button">
+              <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>CSV</button>
+          </div>
+        </div>
+        <div class="progress" id="jobProgress" hidden><div class="bar" id="jobProgressBar"></div></div>
+        <div id="jobResults" class="rank-list"></div>
+      </section>
+
+      <!-- Ask -->
+      <section class="panel" id="tab-ask" hidden>
+        <div class="chat" id="chat">
+          <div class="msg bot">
+            <div class="bubble">
+              Ask anything that compares candidates, for example
+              <em>“Who has the most experience?”</em> or
+              <em>“Summarise the backend developers”</em>.
+              Answers use the extracted profiles of every CV in the pool.
+            </div>
+          </div>
+        </div>
+        <form class="chat-input" id="askForm">
+          <input id="askInput" type="text" dir="auto" placeholder="Ask about your candidates…" autocomplete="off" />
+          <button class="btn primary" type="submit" aria-label="Send">
+            <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7z"/></svg>
+          </button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Candidate drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-title" id="drawerTitle"></div>
+      <button class="icon-btn" id="drawerClose" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <!-- AI settings -->
+  <div class="modal-backdrop" id="settingsBackdrop" hidden></div>
+  <div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+    <div class="modal-head">
+      <h3 id="settingsTitle">Where should the AI run?</h3>
+      <button class="icon-btn" id="settingsClose" type="button" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="choice-row" role="radiogroup">
+        <label class="choice" id="choiceLocal">
+          <input type="radio" name="provider" value="ollama" />
+          <span class="choice-title">🔒 On this computer <em>recommended</em></span>
+          <span class="choice-text">Ollama with small open models. CVs never leave this PC. Free.</span>
+        </label>
+        <label class="choice" id="choiceCloud">
+          <input type="radio" name="provider" value="cloud" />
+          <span class="choice-title">☁️ Cloud AI</span>
+          <span class="choice-text">Faster on older PCs and reads tricky CVs better. CVs are sent to the provider you choose. Paid per use.</span>
+        </label>
+      </div>
+
+      <div class="cloud-form" id="cloudForm" hidden>
+        <div class="warn">
+          <b>Before you switch on cloud AI:</b> the text of every CV you check is sent to this provider.
+          Under GDPR you need a data processing agreement with them, and candidates must be told.
+          Vaglio's proof checks still apply — the cloud model can't add facts that aren't in the CV.
+        </div>
+        <label class="field"><span>Provider</span>
+          <select id="cfPreset" class="select"></select>
+          <small id="cfNote" class="hint"></small></label>
+        <label class="field"><span>API address</span>
+          <input id="cfBase" type="url" placeholder="https://…/v1" autocomplete="off" spellcheck="false" /></label>
+        <label class="field"><span>Model</span>
+          <input id="cfModel" type="text" autocomplete="off" spellcheck="false" /></label>
+        <label class="field"><span>API key</span>
+          <input id="cfKey" type="password" autocomplete="off" spellcheck="false" />
+          <small class="hint">Saved only on this computer (data/settings.json). It is never shown again.</small></label>
+        <label class="toggle consent"><input type="checkbox" id="cfConsent" />
+          <span>I'm allowed to send candidates' CVs to this provider (a data processing agreement is in place and candidates are informed).</span></label>
+      </div>
+      <p class="hint" id="envLocked" hidden>Settings are fixed by environment variables (VAGLIO_PROVIDER / VAGLIO_API_KEY).</p>
+      <div class="test-result" id="testResult" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="cfTest" type="button" hidden>Test connection</button>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="cfCancel" type="button">Cancel</button>
+      <button class="btn primary" id="cfSave" type="button">Save</button>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+  <script src="app.js"></script>
+</body>
+</html>

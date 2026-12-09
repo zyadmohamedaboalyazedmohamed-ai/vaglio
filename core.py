@@ -49,13 +49,24 @@ DB_PATH = DATA_DIR / "candidates.json"
 SUPPORTED_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".docx", ".txt", ".md"}
 
 
+def workers() -> int:
+    """Parallel model calls: Ollama runs ~2 at a time; cloud APIs can take more."""
+    import providers
+    return max(WORKERS, 6) if providers.is_cloud() else max(1, WORKERS)
+
+
 def _ollama():
     import ollama  # imported lazily so the app can start and report a clear error
     return ollama.Client(host=OLLAMA_HOST)
 
 
 def _chat(messages: list[dict], fmt: Optional[dict] = None, num_predict: int = 512, model: str = "") -> str:
-    """One call to the local model; deterministic, no thinking, JSON-schema output if asked."""
+    """One call to the AI: local Ollama by default, or the cloud API chosen in Settings.
+    Deterministic, JSON-schema output if asked."""
+    import providers
+
+    if providers.is_cloud():
+        return providers.cloud_chat(messages, fmt=fmt, max_tokens=max(num_predict, 256))
     kwargs = dict(
         model=model or MODEL,
         messages=messages,
@@ -79,6 +90,20 @@ def _chat(messages: list[dict], fmt: Optional[dict] = None, num_predict: int = 5
 def _installed(name: str, models: list[str]) -> bool:
     n = name.lower()
     return any(m.lower() == n or m.lower() == n + ":latest" for m in models)
+
+
+def model_status() -> dict:
+    """What the status pill shows: local Ollama models, or the cloud provider in use."""
+    import providers
+
+    s = providers.load()
+    if s["provider"] == "cloud":
+        c = s["cloud"]
+        problems = providers.cloud_problems(s)
+        return {"ok": not problems, "mode": "cloud", "provider": providers.provider_label(s), "model": c.get("model"),
+                "ask_model": c.get("model"), "model_installed": not problems, "ask_model_installed": not problems,
+                "host": c.get("base_url"), "error": problems[0] if problems else ""}
+    return {"mode": "local", **ollama_status()}
 
 
 def ollama_status() -> dict:
@@ -605,7 +630,7 @@ class CVAgent:
                 yield self._fast_result(c, terms)
             return
 
-        with ThreadPoolExecutor(max_workers=max(1, WORKERS)) as pool:
+        with ThreadPoolExecutor(max_workers=workers()) as pool:
             futures = {pool.submit(self._smart_result, c, query, terms): c for c in cands}
             for fut in as_completed(futures):
                 try:

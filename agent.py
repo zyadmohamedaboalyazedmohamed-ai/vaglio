@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Iterator
 
 from core import (
-    LANGUAGE_SYNONYMS, MAX_CV_CHARS, STOPWORDS, WORKERS, VERDICT_PROMPT, Verdict, _SYN_LOOKUP,
+    LANGUAGE_SYNONYMS, MAX_CV_CHARS, STOPWORDS, WORKERS, workers, VERDICT_PROMPT, Verdict, _SYN_LOOKUP,
     _chat, _dedupe, _term_regex, evidence_in_text, normalize, public,
 )
 
@@ -280,9 +280,29 @@ def _ai_check(c: dict, text: str, crit: Criterion) -> dict | None:
         v = Verdict.model_validate_json(raw)
     except Exception:  # noqa: BLE001  (model offline / bad JSON → just no AI opinion)
         return None
-    if v.match and len(v.evidence.strip()) >= 4 and evidence_in_text(v.evidence, text):
-        return {"status": "likely", "evidence": v.evidence.strip(), "note": "Found by AI — check the quote"}
+    ev = v.evidence.strip()
+    if v.match and len(ev) >= 4 and evidence_in_text(ev, text) and _quote_supports(ev, crit):
+        return {"status": "likely", "evidence": ev, "note": "Found by AI — check the quote"}
     return None
+
+
+def _quote_supports(evidence: str, crit: Criterion) -> bool:
+    """The quote must actually talk about the requirement: it has to share a word
+    (or a word stem, e.g. 'analytical' for 'analytics') with one of its spellings.
+    Tiny models often 'prove' a skill with a heading like 'Education' or an
+    unrelated line; a line that exists in the CV is not enough on its own."""
+    ev_words = set(re.findall(r"[a-zà-ÿ0-9+#]+", normalize(evidence)))
+    for spellings in crit.alternatives:
+        for sp in spellings:
+            for tok in re.findall(r"[a-zà-ÿ0-9+#]+", normalize(sp)):
+                if len(tok) < 2 or tok in STOPWORDS or tok in EXTRA_STOP:
+                    continue
+                if tok in ev_words:
+                    return True
+                stem = tok[:5]
+                if len(tok) >= 5 and any(w.startswith(stem) for w in ev_words):
+                    return True
+    return False
 
 
 def check(c: dict, text: str, crit: Criterion, use_ai: bool) -> dict:
@@ -366,7 +386,7 @@ def run(cands: list[dict], question: str, use_ai: bool = True, filters: dict | N
                                            "in that question. Try: “Python and Arabic”, “5+ years in marketing”."}
         return
     yield {"type": "plan", "criteria": [asdict(c) for c in crits], "total": len(cands)}
-    with ThreadPoolExecutor(max_workers=max(1, WORKERS)) as pool:
+    with ThreadPoolExecutor(max_workers=workers()) as pool:
         futs = [pool.submit(evaluate, c, crits, use_ai) for c in cands]
         for f in as_completed(futs):
             yield f.result()

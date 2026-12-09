@@ -9,6 +9,8 @@ finds who matches what you need, and shows the exact line from each CV that prov
 
 ![Match a job — ranking with reasons](docs/ranking-with-reasons.png)
 
+**[▶ 48-second demo video](docs/vaglio-demo.mp4)** · **[Landing page](https://zyadmohamedaboalyazedmohamed-ai.github.io/vaglio/)**
+
 </div>
 
 > **Beta · decision support only.** Vaglio helps HR read CVs faster — it never decides.
@@ -16,7 +18,7 @@ finds who matches what you need, and shows the exact line from each CV that prov
 
 ## Why Vaglio
 
-- **Nothing leaves your computer.** CVs are read and analysed locally with small open models (via [Ollama](https://ollama.com)). No cloud, no account, no API key.
+- **Nothing leaves your computer by default.** CVs are read and analysed locally with small open models (via [Ollama](https://ollama.com)). No account, no API key. A [cloud model](#cloud-model-optional) is available if you choose it.
 - **Proof, not vibes.** Every match comes with the line from the CV that supports it. If the AI claims something it can't point to in the CV, the claim is dropped.
 - **Built for Italy, works in English.** Ask *"chi parla inglese?"* or *"who speaks Italian?"*. It understands Italian CVs (Europass, *Laurea magistrale*, *Patente B*, *Via Roma 10, 33100 Udine*) and Italian contract types (*stage, tempo indeterminato, partita IVA, apprendistato…*).
 - **Runs on a normal laptop.** The main model has 350M parameters. Most checks are plain rules that need no AI at all, so they're instant and can't hallucinate.
@@ -95,6 +97,18 @@ Every candidate × every requirement → met / likely / missing + the CV line as
 Groups / ranking with reasons  →  a person decides
 ```
 
+## Cloud model (optional)
+
+Local is the default. If your computer is slow, or you want better answers, open **⚙ Settings** and choose
+**Cloud model**: any OpenAI-compatible API works (presets for Mistral EU, OpenAI, Groq, OpenRouter, or a custom URL).
+
+- You must tick a consent box first: with a cloud model, **CV text is sent to that provider**. Check its data terms and your GDPR basis. Mistral's EU endpoint keeps data in the EU.
+- The API key is stored only in `data/settings.json` on your computer (git-ignored) and is never shown again in the interface.
+- **Test connection** checks the key and model before you rely on them; the top bar shows *Cloud · provider* while it's on, and you can switch back to local at any time.
+- Same grounding rules apply: whatever the model claims must still be found in the CV text.
+
+Environment variables override the settings panel: `VAGLIO_PROVIDER` (`local`/`cloud`), `VAGLIO_API_BASE`, `VAGLIO_API_KEY`, `VAGLIO_CLOUD_MODEL`.
+
 ## Models and licences
 
 Vaglio's code is **Apache 2.0**. It doesn't include any AI model — it downloads open models that run on your
@@ -116,7 +130,7 @@ AI that screens job applicants is regulated. In short, and **not legal advice**:
 - **Italy (Law 132/2025):** employers must tell candidates and workers when AI is used in recruitment, and final hiring decisions must be made by people.
 - **GDPR:** CVs are personal data. Vaglio keeps them on your computer (the `data/` folder), but you're still the one responsible for them. Use the fictional [`sample-cvs`](sample-cvs) for demos.
 
-How Vaglio is designed for this: it never rejects anyone automatically, every result is explained with proof from the CV, everything runs offline, and HR can correct any value.
+How Vaglio is designed for this: it never rejects anyone automatically, every result is explained with proof from the CV, everything runs offline unless you turn on a cloud model, and HR can correct any value.
 
 **Known limits:** small models miss things that aren't written explicitly (e.g. "led a team of 6" as *leadership*), so a missing match doesn't mean the candidate lacks the skill. Vaglio has **not** been audited for bias. Always read the CVs you shortlist.
 
@@ -136,6 +150,7 @@ How Vaglio is designed for this: it never rejects anyone automatically, every re
 ```bash
 python selftest.py               # checks your setup + search on sample CVs
 python tests/test_features.py    # filters and job matching (no model needed)
+python tests/test_cloud.py       # cloud option, against a built-in stand-in API (no key needed)
 ```
 
 ## Roadmap
@@ -146,6 +161,10 @@ python tests/test_features.py    # filters and job matching (no model needed)
 - [ ] One-click installer for Windows
 
 Feedback from HR people is very welcome — open an [issue](../../issues).
+
+## Landing page
+
+The page in [`docs/`](docs) is served by GitHub Pages: repository **Settings → Pages → Deploy from a branch → `main` / `/docs`**.
 
 ## Licence
 

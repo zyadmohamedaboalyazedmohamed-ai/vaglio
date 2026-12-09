@@ -17,6 +17,8 @@ import traceback
 from pathlib import Path
 
 TMP = Path(tempfile.mkdtemp(prefix="vaglio_test_"))
+# use YOUR settings (local or cloud) but a separate, temporary candidate store
+os.environ.setdefault("VAGLIO_SETTINGS", str(Path(os.getenv("CV_DATA_DIR", "data")).resolve() / "settings.json"))
 os.environ["CV_DATA_DIR"] = str(TMP / "data")      # never touches your real data/ folder
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -48,16 +50,27 @@ for mod, why in [("fastapi", "web server"), ("uvicorn", "web server"), ("multipa
 import core  # noqa: E402
 import agent  # noqa: E402
 
-print("\n2) Ollama")
-st = core.ollama_status()
-if not st["ok"]:
-    line(BAD, f"Ollama not reachable at {st['host']}", st.get("error", ""))
+st = core.model_status()
+if st.get("mode") == "cloud":
+    print(f"\n2) Cloud AI ({st['provider']}) — CVs are sent to this provider")
+    if st["ok"]:
+        import providers
+        t = providers.test_connection()
+        line(OK if t["ok"] else BAD, f"{st['provider']} · model {st['model']}",
+             f"{t.get('seconds', '')}s" if t["ok"] else t.get("error", ""))
+        st["ok"] = t["ok"]
+    else:
+        line(BAD, "cloud settings incomplete", st.get("error", ""))
 else:
-    line(OK, f"Ollama running at {st['host']}")
-    line(OK if st["model_installed"] else BAD, f"screening model {st['model']}",
-         "" if st["model_installed"] else f"run: ollama pull {st['model']}")
-    line(OK if st["ask_model_installed"] else WARN, f"ask-tab model {st['ask_model']}",
-         "" if st["ask_model_installed"] else f"optional: ollama pull {st['ask_model']}")
+    print("\n2) Ollama (local AI)")
+    if not st["ok"]:
+        line(BAD, f"Ollama not reachable at {st['host']}", st.get("error", ""))
+    else:
+        line(OK, f"Ollama running at {st['host']}")
+        line(OK if st["model_installed"] else BAD, f"screening model {st['model']}",
+             "" if st["model_installed"] else f"run: ollama pull {st['model']}")
+        line(OK if st["ask_model_installed"] else WARN, f"ask-tab model {st['ask_model']}",
+             "" if st["ask_model_installed"] else f"optional: ollama pull {st['ask_model']}")
 model_ok = st["ok"] and st["model_installed"]
 
 if model_ok:
